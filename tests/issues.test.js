@@ -651,3 +651,88 @@ test("POST /auth/token issues HS256 tokens", async () => {
   assert.equal(res.status, 200);
   assert.equal(jwt.decode(res.body.token, { complete: true }).header.alg, "HS256");
 });
+
+// --- Pagination (opt-in via ?limit= and ?offset=) ---
+
+async function createIssues(count, extra = {}) {
+  for (let i = 0; i < count; i++) {
+    await request(app).post("/issues").send({ title: `Issue ${i}`, ...extra });
+  }
+}
+
+test("GET /issues without limit or offset keeps the original response shape", async () => {
+  await createIssues(3);
+
+  const res = await request(app).get("/issues");
+  assert.equal(res.status, 200);
+  assert.equal(res.body.count, 3);
+  assert.equal(res.body.issues.length, 3);
+  assert.equal("total" in res.body, false);
+});
+
+test("GET /issues?limit= returns one page plus paging fields", async () => {
+  await createIssues(5);
+
+  const res = await request(app).get("/issues?limit=2");
+  assert.equal(res.status, 200);
+  assert.equal(res.body.count, 2);
+  assert.equal(res.body.total, 5);
+  assert.equal(res.body.limit, 2);
+  assert.equal(res.body.offset, 0);
+  assert.equal(res.body.issues.length, 2);
+});
+
+test("GET /issues?limit=&offset= pages through the list without gaps or overlap", async () => {
+  await createIssues(5);
+
+  const ids = async (query) =>
+    (await request(app).get(`/issues${query}`)).body.issues.map((i) => i.id);
+
+  const all = await ids("");
+  assert.deepEqual(await ids("?limit=2&offset=0"), all.slice(0, 2));
+  assert.deepEqual(await ids("?limit=2&offset=2"), all.slice(2, 4));
+  assert.deepEqual(await ids("?limit=2&offset=4"), all.slice(4, 6));
+});
+
+test("GET /issues?offset= without limit returns everything after the offset", async () => {
+  await createIssues(3);
+
+  const res = await request(app).get("/issues?offset=1");
+  assert.equal(res.status, 200);
+  assert.equal(res.body.count, 2);
+  assert.equal(res.body.total, 3);
+  assert.equal(res.body.limit, null);
+  assert.equal(res.body.offset, 1);
+});
+
+test("GET /issues?offset= past the end returns an empty page", async () => {
+  await createIssues(2);
+
+  const res = await request(app).get("/issues?limit=5&offset=10");
+  assert.equal(res.status, 200);
+  assert.equal(res.body.count, 0);
+  assert.equal(res.body.total, 2);
+  assert.deepEqual(res.body.issues, []);
+});
+
+test("GET /issues?limit= applies after filters", async () => {
+  await createIssues(3, { status: "resolved" });
+  await createIssues(2, { status: "open" });
+
+  const res = await request(app).get("/issues?status=resolved&limit=2");
+  assert.equal(res.body.total, 3);
+  assert.equal(res.body.count, 2);
+  assert.ok(res.body.issues.every((i) => i.status === "resolved"));
+});
+
+for (const query of [
+  "limit=0", "limit=101", "limit=abc", "limit=1.5",
+  "limit=-1", "limit=", "offset=-1", "offset=abc",
+]) {
+  test(`GET /issues?${query} is rejected with 400`, async () => {
+    const res = await request(app).get(`/issues?${query}`);
+    assert.equal(res.status, 400);
+    assert.ok(Array.isArray(res.body.errors));
+    assert.ok(res.body.errors.length >= 1);
+  });
+}

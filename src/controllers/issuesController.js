@@ -1,10 +1,46 @@
 const store = require("../data/store");
 const { validateCreate, validateUpdate } = require("../validation");
 
+function parsePaging(query) {
+  const errors = [];
+  let limit;
+  let offset = 0;
+  if (query.limit !== undefined) {
+    limit = Number(query.limit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      errors.push("limit must be an integer between 1 and 100");
+    }
+  }
+  if (query.offset !== undefined) {
+    offset = Number(query.offset);
+    if (!Number.isInteger(offset) || offset < 0) {
+      errors.push("offset must be a non-negative integer");
+    }
+  }
+  return { limit, offset, errors };
+}
+
 function listIssues(req, res) {
   const { status, priority, service } = req.query;
+  const { limit, offset, errors } = parsePaging(req.query);
+  if (errors.length) return res.status(400).json({ errors });
+
   const issues = store.list({ status, priority, service });
-  res.json({ count: issues.length, issues });
+
+  // Without limit/offset the response is exactly what it was before.
+  if (limit === undefined && offset === 0) {
+    return res.json({ count: issues.length, issues });
+  }
+
+  const end = limit === undefined ? undefined : offset + limit;
+  const page = issues.slice(offset, end);
+  res.json({
+    count: page.length,
+    total: issues.length,
+    limit: limit === undefined ? null : limit,
+    offset,
+    issues: page,
+  });
 }
 
 function getIssue(req, res) {

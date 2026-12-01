@@ -19,6 +19,7 @@ The deployed service uses a private service account, so credentials are not publ
 - RESTful endpoints for issue management
 - Create, retrieve, update, and delete issues
 - Filter issues by status, priority, and service
+- Optional `limit`/`offset` pagination on `GET /issues`
 - Input validation for required fields
 - JWT authentication for all `/issues` routes, with bcrypt password hashing
 - Security headers (Helmet) and rate limiting
@@ -117,6 +118,14 @@ curl -H "Authorization: Bearer $TOKEN" "https://issuetrack-api-v95s.onrender.com
 
 Use values that exist in your data and are supported by the current application.
 
+Pagination is optional. Add `limit` (an integer from 1 to 100) and/or `offset` (an integer of 0 or more):
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "https://issuetrack-api-v95s.onrender.com/issues?limit=10&offset=20"
+```
+
+When `limit` or `offset` is present, the response also includes `total` (matching issues before paging), `limit` (or `null` if only `offset` was given), and `offset`; `count` is the number of issues in the returned page. Invalid values return `400` with an `errors` array. Without either parameter the response is unchanged.
+
 ### 5. Retrieve an issue by ID
 
 ```bash
@@ -197,6 +206,8 @@ Copy `.env.example` to `.env` and fill in the values:
 | `JWT_SECRET` | Long random string used to sign tokens |
 | `JWT_EXPIRES_IN` | Token lifetime, for example `1h` |
 | `TRUST_PROXY_HOPS` | Number of reverse proxies in front of the app (`0` locally; see [Deployment](#deployment)) |
+| `RATE_LIMIT_AUTH_MAX` | Optional. Failed logins allowed per 15 minutes per IP (default `10`). Intended for load testing; leave unset in production |
+| `RATE_LIMIT_GENERAL_MAX` | Optional. Requests allowed per 15 minutes per IP on other routes (default `100`). Intended for load testing; leave unset in production |
 
 Generate a bcrypt hash of your chosen password with:
 
@@ -236,11 +247,11 @@ npm test
 
 The project's test suite has been run successfully with the following results:
 
-- Tests passed: 52
+- Tests passed: 66
 - Statements coverage: 100%
 - Lines coverage: 100%
 - Functions coverage: 100%
-- Branches coverage: 97.87%
+- Branches coverage: 98.33%
 
 These figures reflect the latest reported local test run; rerun `npm test` and `npm run coverage` against the current checkout to reproduce them. The tests use their own temporary database file and test-only credentials, so they do not need your `.env` values.
 

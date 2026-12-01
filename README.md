@@ -303,6 +303,7 @@ This keeps the project simple to run and demonstrate, but it has important limit
 - JSON-file storage is not a substitute for a production database.
 - Persistence on hosted platforms may be affected by restarts, redeployments, or ephemeral filesystems.
 - Concurrent writes and multi-instance scaling need a more robust storage strategy.
+- Reads are served from an in-memory copy that is reloaded when the file's modification time or size changes. This assumes a single server process writes the file; a change made by another process within the same timestamp and with the same file size could be missed.
 
 For production use, replace the JSON store with a database such as PostgreSQL or MySQL and add appropriate backup, migration, and operational practices.
 

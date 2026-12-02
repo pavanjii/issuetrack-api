@@ -342,12 +342,12 @@ SECURITY.md Security posture and threat model
 ## Possible Improvements
 
 - Replace JSON-file persistence with PostgreSQL or MySQL.
-- Add pagination and sorting for larger issue collections.
+- Add sorting for larger issue collections (pagination is already implemented).
 - Add per-user accounts, roles, and token revocation or refresh tokens.
 - Use a shared store (such as Redis) for rate-limit counters.
 - Add structured logging, request tracing, and audit logging.
 - Add schema validation and a consistent error-response format.
-- Add CI checks for tests and coverage.
+- Extend CI (tests already run on every push and pull request) to report coverage and test additional Node versions.
 - Add API documentation using OpenAPI/Swagger.
 - Add integration tests against a dedicated test database.
 
